@@ -1,0 +1,803 @@
+<!doctype html>
+<html lang="en">
+ <head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Picturify Study Room</title>
+  <script src="/_sdk/element_sdk.js"></script>
+  <script src="/_sdk/data_sdk.js"></script>
+  <style>
+    body {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      font-family: 'Comic Sans MS', 'Segoe UI', sans-serif;
+      height: 100%;
+      overflow: hidden;
+    }
+
+    * {
+      box-sizing: border-box;
+    }
+
+    .room-container {
+      width: 100%;
+      height: 100%;
+      background: linear-gradient(180deg, #87CEEB 0%, #E0F6FF 50%, #8B7355 50%, #A0826D 100%);
+      position: relative;
+      overflow: hidden;
+    }
+
+    /* Room decorations */
+    .wall-decoration {
+      position: absolute;
+      pointer-events: none;
+    }
+
+    .window {
+      position: absolute;
+      top: 10%;
+      right: 15%;
+      width: 200px;
+      height: 250px;
+      background: linear-gradient(135deg, #B3E5FC 0%, #81D4FA 100%);
+      border: 8px solid #6D4C41;
+      border-radius: 8px;
+      box-shadow: inset 0 0 30px rgba(255,255,255,0.5);
+    }
+
+    .window::before {
+      content: '';
+      position: absolute;
+      top: 50%;
+      left: 0;
+      right: 0;
+      height: 4px;
+      background: #6D4C41;
+    }
+
+    .window::after {
+      content: '';
+      position: absolute;
+      left: 50%;
+      top: 0;
+      bottom: 0;
+      width: 4px;
+      background: #6D4C41;
+    }
+
+    .desk {
+      position: absolute;
+      bottom: 15%;
+      left: 50%;
+      transform: translateX(-50%);
+      width: 500px;
+      height: 300px;
+      background: linear-gradient(180deg, #D7CCC8 0%, #BCAAA4 100%);
+      border-radius: 12px 12px 0 0;
+      box-shadow: 0 10px 30px rgba(0,0,0,0.3);
+    }
+
+    .desk::before {
+      content: '';
+      position: absolute;
+      bottom: -80px;
+      left: 50px;
+      width: 60px;
+      height: 80px;
+      background: #8D6E63;
+      border-radius: 4px;
+    }
+
+    .desk::after {
+      content: '';
+      position: absolute;
+      bottom: -80px;
+      right: 50px;
+      width: 60px;
+      height: 80px;
+      background: #8D6E63;
+      border-radius: 4px;
+    }
+
+    .toolbar {
+      position: absolute;
+      top: 20px;
+      left: 50%;
+      transform: translateX(-50%);
+      background: rgba(255, 255, 255, 0.95);
+      padding: 16px 24px;
+      border-radius: 50px;
+      box-shadow: 0 8px 24px rgba(0,0,0,0.2);
+      display: flex;
+      gap: 12px;
+      align-items: center;
+      z-index: 100;
+      backdrop-filter: blur(10px);
+    }
+
+    .toolbar-title {
+      font-weight: bold;
+      color: #333;
+      margin-right: 12px;
+      font-size: 16px;
+    }
+
+    .tool-btn {
+      width: 50px;
+      height: 50px;
+      border: none;
+      border-radius: 50%;
+      cursor: pointer;
+      font-size: 24px;
+      transition: all 0.3s;
+      box-shadow: 0 4px 8px rgba(0,0,0,0.1);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .tool-btn:hover {
+      transform: scale(1.1);
+      box-shadow: 0 6px 12px rgba(0,0,0,0.2);
+    }
+
+    .tool-btn.active {
+      transform: scale(1.15);
+      box-shadow: 0 0 0 3px #FFD700;
+    }
+
+    .tool-btn:disabled {
+      opacity: 0.5;
+      cursor: not-allowed;
+      transform: scale(1);
+    }
+
+    .btn-note { background: #FFF59D; }
+    .btn-task { background: #A5D6A7; }
+    .btn-photo { background: #90CAF9; }
+    .btn-sticker { background: #FFAB91; }
+    .btn-delete { background: #EF5350; color: white; }
+
+    .room-item {
+      position: absolute;
+      cursor: move;
+      transition: transform 0.2s;
+      user-select: none;
+    }
+
+    .room-item:hover {
+      transform: scale(1.05);
+      z-index: 50;
+    }
+
+    .room-item.dragging {
+      z-index: 100;
+      transform: scale(1.1);
+      opacity: 0.9;
+    }
+
+    .sticky-note {
+      width: 180px;
+      min-height: 180px;
+      padding: 20px 16px 16px 16px;
+      background: #FFF59D;
+      box-shadow: 0 6px 16px rgba(0,0,0,0.15);
+      transform: rotate(-2deg);
+      position: relative;
+    }
+
+    .sticky-note::before {
+      content: '';
+      position: absolute;
+      top: 8px;
+      left: 50%;
+      transform: translateX(-50%);
+      width: 40px;
+      height: 20px;
+      background: rgba(0,0,0,0.1);
+      border-radius: 4px;
+    }
+
+    .sticky-note textarea {
+      width: 100%;
+      height: 120px;
+      border: none;
+      background: transparent;
+      resize: none;
+      font-family: 'Comic Sans MS', cursive;
+      font-size: 14px;
+      outline: none;
+      color: #333;
+    }
+
+    .task-card {
+      width: 200px;
+      padding: 16px;
+      background: white;
+      border-left: 6px solid #66BB6A;
+      border-radius: 8px;
+      box-shadow: 0 6px 16px rgba(0,0,0,0.15);
+    }
+
+    .task-card input {
+      width: 100%;
+      border: none;
+      font-size: 15px;
+      font-weight: bold;
+      margin-bottom: 8px;
+      outline: none;
+      color: #333;
+    }
+
+    .task-card textarea {
+      width: 100%;
+      border: none;
+      font-size: 13px;
+      color: #666;
+      resize: none;
+      height: 50px;
+      outline: none;
+    }
+
+    .photo-frame {
+      width: 150px;
+      height: 150px;
+      background: white;
+      padding: 12px;
+      box-shadow: 0 8px 20px rgba(0,0,0,0.2);
+      transform: rotate(5deg);
+    }
+
+    .photo-frame .photo-content {
+      width: 100%;
+      height: 100%;
+      background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 48px;
+    }
+
+    .sticker-item {
+      font-size: 64px;
+      filter: drop-shadow(0 4px 8px rgba(0,0,0,0.2));
+    }
+
+    .delete-btn {
+      position: absolute;
+      top: -12px;
+      right: -12px;
+      width: 28px;
+      height: 28px;
+      border-radius: 50%;
+      background: #EF5350;
+      color: white;
+      border: 2px solid white;
+      cursor: pointer;
+      font-size: 16px;
+      font-weight: bold;
+      display: none;
+      align-items: center;
+      justify-content: center;
+      box-shadow: 0 2px 8px rgba(0,0,0,0.3);
+      z-index: 10;
+    }
+
+    .room-item:hover .delete-btn {
+      display: flex;
+    }
+
+    .delete-btn:hover {
+      background: #D32F2F;
+      transform: scale(1.1);
+    }
+
+    .welcome-banner {
+      position: absolute;
+      top: 100px;
+      left: 50%;
+      transform: translateX(-50%);
+      background: rgba(255, 255, 255, 0.9);
+      padding: 16px 32px;
+      border-radius: 16px;
+      box-shadow: 0 4px 16px rgba(0,0,0,0.1);
+      text-align: center;
+      z-index: 10;
+      backdrop-filter: blur(10px);
+    }
+
+    .welcome-banner h2 {
+      margin: 0 0 8px 0;
+      color: #333;
+      font-size: 24px;
+    }
+
+    .welcome-banner p {
+      margin: 0;
+      color: #666;
+      font-size: 14px;
+    }
+
+    .instruction-hint {
+      position: absolute;
+      bottom: 20px;
+      left: 50%;
+      transform: translateX(-50%);
+      background: rgba(0, 0, 0, 0.7);
+      color: white;
+      padding: 12px 24px;
+      border-radius: 24px;
+      font-size: 14px;
+      z-index: 10;
+      animation: pulse 2s infinite;
+    }
+
+    @keyframes pulse {
+      0%, 100% { opacity: 0.7; }
+      50% { opacity: 1; }
+    }
+
+    .loading-spinner {
+      display: inline-block;
+      width: 20px;
+      height: 20px;
+      border: 3px solid rgba(255,255,255,0.3);
+      border-radius: 50%;
+      border-top-color: white;
+      animation: spin 0.6s linear infinite;
+    }
+
+    @keyframes spin {
+      to { transform: rotate(360deg); }
+    }
+
+    @media (max-width: 768px) {
+      .toolbar {
+        flex-wrap: wrap;
+        padding: 12px;
+      }
+      
+      .desk {
+        width: 80%;
+        height: 200px;
+      }
+      
+      .window {
+        width: 120px;
+        height: 150px;
+      }
+    }
+  </style>
+  <style>@view-transition { navigation: auto; }</style>
+  <script src="https://cdn.tailwindcss.com" type="text/javascript"></script>
+ </head>
+ <body>
+  <div class="room-container" id="room">
+   <div class="window wall-decoration"></div>
+   <div class="desk wall-decoration"></div>
+   <div class="welcome-banner">
+    <h2 id="room-name">My Study Space</h2>
+    <p id="welcome-text">Welcome to your study room!</p>
+   </div>
+   <div class="toolbar"><span class="toolbar-title">Add Items:</span> <button class="tool-btn btn-note" data-type="note" title="Add Sticky Note">📝</button> <button class="tool-btn btn-task" data-type="task" title="Add Task Card">✅</button> <button class="tool-btn btn-photo" data-type="photo" title="Add Photo Frame">🖼️</button> <button class="tool-btn btn-sticker" data-type="sticker" title="Add Sticker">⭐</button>
+   </div>
+   <div class="instruction-hint" id="hint">
+    👆 Click a tool above, then click anywhere in the room to place it!
+   </div>
+  </div>
+  <script>
+    const defaultConfig = {
+      room_name: "My Study Space",
+      welcome_text: "Welcome to your study room!",
+      background_color: "#87CEEB",
+      floor_color: "#A0826D",
+      text_color: "#333333",
+      accent_color: "#FFD700",
+      surface_color: "#FFFFFF",
+      font_family: "Comic Sans MS",
+      font_size: 16
+    };
+
+    let config = { ...defaultConfig };
+    let currentData = [];
+    let selectedTool = null;
+    let draggedElement = null;
+    let draggedItem = null;
+    let offsetX = 0;
+    let offsetY = 0;
+
+    const stickerOptions = ['⭐', '🌟', '💡', '🎯', '🏆', '📚', '✨', '🎨', '🎵', '🌈'];
+
+    // Tool selection
+    document.querySelectorAll('.tool-btn').forEach(btn => {
+      btn.addEventListener('click', (e) => {
+        e.stopPropagation();
+        document.querySelectorAll('.tool-btn').forEach(b => b.classList.remove('active'));
+        btn.classList.add('active');
+        selectedTool = btn.dataset.type;
+        document.getElementById('hint').textContent = `👆 Click anywhere in the room to place your ${selectedTool}!`;
+      });
+    });
+
+    // Click to place items
+    document.getElementById('room').addEventListener('click', async (e) => {
+      if (!selectedTool) return;
+      if (e.target.closest('.toolbar') || e.target.closest('.room-item') || e.target.closest('.delete-btn')) return;
+
+      if (currentData.length >= 999) {
+        showMessage('Maximum limit of 999 items reached. Please delete some items first.');
+        return;
+      }
+
+      const rect = document.getElementById('room').getBoundingClientRect();
+      const x = e.clientX - rect.left - 75;
+      const y = e.clientY - rect.top - 75;
+
+      const activeBtn = document.querySelector('.tool-btn.active');
+      if (activeBtn) {
+        activeBtn.disabled = true;
+        const originalContent = activeBtn.innerHTML;
+        activeBtn.innerHTML = '<span class="loading-spinner"></span>';
+
+        let content = '';
+        let icon = '';
+        let color = '';
+
+        switch(selectedTool) {
+          case 'note':
+            content = 'Click to edit...';
+            color = '#FFF59D';
+            break;
+          case 'task':
+            content = 'New Task|Description here';
+            color = '#A5D6A7';
+            break;
+          case 'photo':
+            icon = '📷';
+            color = '#90CAF9';
+            break;
+          case 'sticker':
+            icon = stickerOptions[Math.floor(Math.random() * stickerOptions.length)];
+            color = 'transparent';
+            break;
+        }
+
+        const result = await window.dataSdk.create({
+          id: Date.now().toString(),
+          type: selectedTool,
+          content: content,
+          x: Math.max(0, x),
+          y: Math.max(0, y),
+          icon: icon,
+          color: color,
+          createdAt: new Date().toISOString()
+        });
+
+        activeBtn.disabled = false;
+        activeBtn.innerHTML = originalContent;
+
+        if (!result.isOk) {
+          showMessage('Failed to add item. Please try again.');
+        } else {
+          document.querySelectorAll('.tool-btn').forEach(b => b.classList.remove('active'));
+          selectedTool = null;
+          document.getElementById('hint').textContent = '👆 Click a tool above, then click anywhere in the room to place it!';
+        }
+      }
+    });
+
+    function showMessage(message) {
+      const existingMsg = document.querySelector('.toast-message');
+      if (existingMsg) existingMsg.remove();
+
+      const toast = document.createElement('div');
+      toast.className = 'toast-message';
+      toast.textContent = message;
+      toast.style.cssText = 'position: fixed; top: 80px; right: 20px; background: #333; color: white; padding: 16px 24px; border-radius: 12px; box-shadow: 0 4px 16px rgba(0,0,0,0.3); z-index: 1000; animation: slideIn 0.3s;';
+      document.body.appendChild(toast);
+      setTimeout(() => toast.remove(), 3000);
+    }
+
+    function createRoomItem(item) {
+      const container = document.createElement('div');
+      container.className = 'room-item';
+      container.style.left = `${item.x}px`;
+      container.style.top = `${item.y}px`;
+      container.dataset.id = item.id;
+
+      const deleteBtn = document.createElement('button');
+      deleteBtn.className = 'delete-btn';
+      deleteBtn.innerHTML = '×';
+      deleteBtn.addEventListener('click', async (e) => {
+        e.stopPropagation();
+        deleteBtn.disabled = true;
+        deleteBtn.innerHTML = '<span class="loading-spinner" style="width: 12px; height: 12px; border-width: 2px;"></span>';
+        const result = await window.dataSdk.delete(item);
+        if (!result.isOk) {
+          deleteBtn.disabled = false;
+          deleteBtn.innerHTML = '×';
+          showMessage('Failed to delete item.');
+        }
+      });
+
+      let content;
+      switch(item.type) {
+        case 'note':
+          content = document.createElement('div');
+          content.className = 'sticky-note';
+          content.innerHTML = `<textarea>${item.content}</textarea>`;
+          const textarea = content.querySelector('textarea');
+          textarea.addEventListener('blur', async () => {
+            const updatedItem = { ...item, content: textarea.value };
+            await window.dataSdk.update(updatedItem);
+          });
+          break;
+
+        case 'task':
+          const [title, desc] = item.content.split('|');
+          content = document.createElement('div');
+          content.className = 'task-card';
+          content.innerHTML = `
+            <input type="text" value="${title}" placeholder="Task title">
+            <textarea placeholder="Description">${desc || ''}</textarea>
+          `;
+          const titleInput = content.querySelector('input');
+          const descTextarea = content.querySelector('textarea');
+          const updateTask = async () => {
+            const newContent = `${titleInput.value}|${descTextarea.value}`;
+            const updatedItem = { ...item, content: newContent };
+            await window.dataSdk.update(updatedItem);
+          };
+          titleInput.addEventListener('blur', updateTask);
+          descTextarea.addEventListener('blur', updateTask);
+          break;
+
+        case 'photo':
+          content = document.createElement('div');
+          content.className = 'photo-frame';
+          content.innerHTML = `<div class="photo-content">${item.icon}</div>`;
+          break;
+
+        case 'sticker':
+          content = document.createElement('div');
+          content.className = 'sticker-item';
+          content.textContent = item.icon;
+          break;
+      }
+
+      container.appendChild(content);
+      container.appendChild(deleteBtn);
+      makeDraggable(container, item);
+      return container;
+    }
+
+    function makeDraggable(element, item) {
+      element.addEventListener('mousedown', (e) => {
+        if (e.target.tagName === 'TEXTAREA' || e.target.tagName === 'INPUT' || e.target.tagName === 'BUTTON') {
+          return;
+        }
+        e.preventDefault();
+        draggedElement = element;
+        draggedItem = item;
+        const rect = element.getBoundingClientRect();
+        const roomRect = document.getElementById('room').getBoundingClientRect();
+        offsetX = e.clientX - rect.left;
+        offsetY = e.clientY - rect.top;
+        element.classList.add('dragging');
+      });
+
+      element.addEventListener('touchstart', (e) => {
+        if (e.target.tagName === 'TEXTAREA' || e.target.tagName === 'INPUT' || e.target.tagName === 'BUTTON') {
+          return;
+        }
+        e.preventDefault();
+        draggedElement = element;
+        draggedItem = item;
+        const touch = e.touches[0];
+        const rect = element.getBoundingClientRect();
+        offsetX = touch.clientX - rect.left;
+        offsetY = touch.clientY - rect.top;
+        element.classList.add('dragging');
+      });
+    }
+
+    document.addEventListener('mousemove', (e) => {
+      if (draggedElement) {
+        const roomRect = document.getElementById('room').getBoundingClientRect();
+        let newX = e.clientX - roomRect.left - offsetX;
+        let newY = e.clientY - roomRect.top - offsetY;
+        
+        newX = Math.max(0, Math.min(newX, roomRect.width - draggedElement.offsetWidth));
+        newY = Math.max(0, Math.min(newY, roomRect.height - draggedElement.offsetHeight));
+        
+        draggedElement.style.left = `${newX}px`;
+        draggedElement.style.top = `${newY}px`;
+      }
+    });
+
+    document.addEventListener('touchmove', (e) => {
+      if (draggedElement) {
+        const touch = e.touches[0];
+        const roomRect = document.getElementById('room').getBoundingClientRect();
+        let newX = touch.clientX - roomRect.left - offsetX;
+        let newY = touch.clientY - roomRect.top - offsetY;
+        
+        newX = Math.max(0, Math.min(newX, roomRect.width - draggedElement.offsetWidth));
+        newY = Math.max(0, Math.min(newY, roomRect.height - draggedElement.offsetHeight));
+        
+        draggedElement.style.left = `${newX}px`;
+        draggedElement.style.top = `${newY}px`;
+      }
+    });
+
+    document.addEventListener('mouseup', async () => {
+      if (draggedElement && draggedItem) {
+        draggedElement.classList.remove('dragging');
+        const updatedItem = {
+          ...draggedItem,
+          x: parseInt(draggedElement.style.left),
+          y: parseInt(draggedElement.style.top)
+        };
+        await window.dataSdk.update(updatedItem);
+        draggedElement = null;
+        draggedItem = null;
+      }
+    });
+
+    document.addEventListener('touchend', async () => {
+      if (draggedElement && draggedItem) {
+        draggedElement.classList.remove('dragging');
+        const updatedItem = {
+          ...draggedItem,
+          x: parseInt(draggedElement.style.left),
+          y: parseInt(draggedElement.style.top)
+        };
+        await window.dataSdk.update(updatedItem);
+        draggedElement = null;
+        draggedItem = null;
+      }
+    });
+
+    function renderRoom(data) {
+      const room = document.getElementById('room');
+      const existingElements = new Map(
+        [...room.querySelectorAll('.room-item')].map(el => [el.dataset.id, el])
+      );
+
+      data.forEach(item => {
+        if (existingElements.has(item.id)) {
+          const existing = existingElements.get(item.id);
+          existing.style.left = `${item.x}px`;
+          existing.style.top = `${item.y}px`;
+          existingElements.delete(item.id);
+        } else {
+          const element = createRoomItem(item);
+          room.appendChild(element);
+        }
+      });
+
+      existingElements.forEach(el => el.remove());
+    }
+
+    const dataHandler = {
+      onDataChanged(data) {
+        currentData = data;
+        renderRoom(data);
+      }
+    };
+
+    async function onConfigChange(newConfig) {
+      const customFont = newConfig.font_family || defaultConfig.font_family;
+      const baseSize = newConfig.font_size || defaultConfig.font_size;
+      const baseFontStack = 'Segoe UI, sans-serif';
+
+      document.body.style.fontFamily = `${customFont}, ${baseFontStack}`;
+      document.body.style.fontSize = `${baseSize}px`;
+
+      document.getElementById('room-name').textContent = newConfig.room_name || defaultConfig.room_name;
+      document.getElementById('welcome-text').textContent = newConfig.welcome_text || defaultConfig.welcome_text;
+
+      const bgColor = newConfig.background_color || defaultConfig.background_color;
+      const floorColor = newConfig.floor_color || defaultConfig.floor_color;
+      const textColor = newConfig.text_color || defaultConfig.text_color;
+      const accentColor = newConfig.accent_color || defaultConfig.accent_color;
+      const surfaceColor = newConfig.surface_color || defaultConfig.surface_color;
+
+      document.querySelector('.room-container').style.background = 
+        `linear-gradient(180deg, ${bgColor} 0%, ${bgColor}dd 50%, ${floorColor} 50%, ${floorColor}dd 100%)`;
+      
+      document.querySelectorAll('.welcome-banner, .toolbar').forEach(el => {
+        el.style.background = `rgba(255, 255, 255, 0.95)`;
+      });
+
+      document.querySelectorAll('h2, p, .toolbar-title').forEach(el => {
+        el.style.color = textColor;
+      });
+
+      document.querySelector('.welcome-banner h2').style.fontSize = `${baseSize * 1.5}px`;
+      document.querySelector('.welcome-banner p').style.fontSize = `${baseSize * 0.875}px`;
+      document.querySelector('.instruction-hint').style.fontSize = `${baseSize * 0.875}px`;
+    }
+
+    async function init() {
+      if (window.elementSdk) {
+        window.elementSdk.init({
+          defaultConfig,
+          onConfigChange,
+          mapToCapabilities: (cfg) => ({
+            recolorables: [
+              {
+                get: () => cfg.background_color || defaultConfig.background_color,
+                set: (value) => {
+                  cfg.background_color = value;
+                  window.elementSdk.setConfig({ background_color: value });
+                }
+              },
+              {
+                get: () => cfg.floor_color || defaultConfig.floor_color,
+                set: (value) => {
+                  cfg.floor_color = value;
+                  window.elementSdk.setConfig({ floor_color: value });
+                }
+              },
+              {
+                get: () => cfg.text_color || defaultConfig.text_color,
+                set: (value) => {
+                  cfg.text_color = value;
+                  window.elementSdk.setConfig({ text_color: value });
+                }
+              },
+              {
+                get: () => cfg.accent_color || defaultConfig.accent_color,
+                set: (value) => {
+                  cfg.accent_color = value;
+                  window.elementSdk.setConfig({ accent_color: value });
+                }
+              },
+              {
+                get: () => cfg.surface_color || defaultConfig.surface_color,
+                set: (value) => {
+                  cfg.surface_color = value;
+                  window.elementSdk.setConfig({ surface_color: value });
+                }
+              }
+            ],
+            borderables: [],
+            fontEditable: {
+              get: () => cfg.font_family || defaultConfig.font_family,
+              set: (value) => {
+                cfg.font_family = value;
+                window.elementSdk.setConfig({ font_family: value });
+              }
+            },
+            fontSizeable: {
+              get: () => cfg.font_size || defaultConfig.font_size,
+              set: (value) => {
+                cfg.font_size = value;
+                window.elementSdk.setConfig({ font_size: value });
+              }
+            }
+          }),
+          mapToEditPanelValues: (cfg) => new Map([
+            ["room_name", cfg.room_name || defaultConfig.room_name],
+            ["welcome_text", cfg.welcome_text || defaultConfig.welcome_text]
+          ])
+        });
+
+        config = window.elementSdk.config;
+        await onConfigChange(config);
+      }
+
+      if (window.dataSdk) {
+        const initResult = await window.dataSdk.init(dataHandler);
+        if (!initResult.isOk) {
+          showMessage('Failed to initialize data storage.');
+        }
+      }
+    }
+
+    init();
+  </script>
+ <script>(function(){function c(){var b=a.contentDocument||a.contentWindow.document;if(b){var d=b.createElement('script');d.innerHTML="window.__CF$cv$params={r:'99bdf699876c164f',t:'MTc2MjY5ODE1Ny4wMDAwMDA='};var a=document.createElement('script');a.nonce='';a.src='/cdn-cgi/challenge-platform/scripts/jsd/main.js';document.getElementsByTagName('head')[0].appendChild(a);";b.getElementsByTagName('head')[0].appendChild(d)}}if(document.body){var a=document.createElement('iframe');a.height=1;a.width=1;a.style.position='absolute';a.style.top=0;a.style.left=0;a.style.border='none';a.style.visibility='hidden';document.body.appendChild(a);if('loading'!==document.readyState)c();else if(window.addEventListener)document.addEventListener('DOMContentLoaded',c);else{var e=document.onreadystatechange||function(){};document.onreadystatechange=function(b){e(b);'loading'!==document.readyState&&(document.onreadystatechange=e,c())}}}})();</script></body>
+</html>
